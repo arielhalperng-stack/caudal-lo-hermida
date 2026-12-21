@@ -2,12 +2,12 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Caudal Canal Lo Hermida · Marco La Luna</title>
 <style>
-:root{--bg:#f6f4ef;--panel:#fff;--fg:#1c1b19;--mut:#6b675f;--line:#e2ded5;--acc:#1f6fb2;--soft:#d9e6f2;--gap:#c2410c}
-@media(prefers-color-scheme:dark){:root{--bg:#161615;--panel:#1f1f1d;--fg:#eceae4;--mut:#a09c93;--line:#34332f;--acc:#5aa9e6;--soft:#2a3b4a;--gap:#f59e0b}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+:root{--bg:#eaf4fa;--panel:#ffffff;--fg:#14303d;--mut:#557080;--line:#d5e5ee;--acc:#1479b8;--soft:#d9eaf4;--gap:#c2410c;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(180deg,#cfe6f3 0,#eaf4fa 260px,#f6fafc 100%) no-repeat #f6fafc;color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:760px;margin:0 auto;padding:20px 14px 40px;display:grid;gap:16px}
 h1{font:400 26px/1.2 Georgia,serif;margin:0}h2{font-size:17px;margin:0 0 4px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0;box-shadow:0 1px 2px rgba(20,48,61,.05),0 6px 18px rgba(20,48,61,.06)}
+.capt{display:block;font-size:12px;line-height:1.35;margin-top:4px}
 .sub{color:var(--mut);font-size:13px;margin:0 0 10px}
 .big{font:400 44px/1 Georgia,serif;font-variant-numeric:tabular-nums}.big small{font:14px system-ui;color:var(--mut)}
 .inputs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
@@ -58,8 +58,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);fon
     <h2>Obstrucción en las cañerías</h2>
     <p class="sub">Del marco La Luna salen dos cañerías: hacia el marco donde J. (A. y J.) y hacia el marco donde B. (R., B. y M.). Mueve los controles y mira cómo cambia lo que recibe cada uno, aquí abajo. Modelo hidráulico preliminar de Paulo.</p>
     <div class="inputs3">
-      <label>Hacia marco donde J. <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></label>
-      <label>Hacia marco donde B. <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></label>
+      <label>Hacia marco donde J. <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span class="capt" id="capA"></span></label>
+      <label>Hacia marco donde B. <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span class="capt" id="capB"></span></label>
       <label>Rebose <b id="orV">0 %</b><input type="range" id="or" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></label>
     </div>
     <p class="sub" id="umbral" style="margin:0"></p>
@@ -110,7 +110,7 @@ function paulo(q,oa,ob,orr){
     var y=bisect(i,h,function(y){return pipe(y)-weir(y)});return{q:pipe(y),y:y}}
   function cl(h){var a=branch(h,p.ba/1000,p.da/1000,p.ca,fa,p.za/1000,p.ia/1000,p.ka),b=branch(h,p.bb/1000,p.db/1000,p.cb,fb,p.zb/1000,p.ib/1000,p.kb),r=fr*Math.min(p.cr,opening(h-p.crest/1000,p.dr/1000));return{a:a,b:b,r:r,total:a.q+b.q+r}}
   var lo=Math.min(p.za,p.zb,p.crest)/1000,h=q?bisect(lo,p.top/1000,function(h){return cl(h).total-q}):lo,s=cl(h);
-  return{a:s.a.q,b:s.b.q,r:s.r,spill:Math.max(0,q-s.total),H:h*1000};
+  return{a:s.a.q,b:s.b.q,r:s.r,spill:Math.max(0,q-s.total),H:h*1000,capA:fa*Math.min(p.ca,opening((p.crest-p.ia)/1000,p.da/1000)),capB:fb*Math.min(p.cb,opening((p.crest-p.ib)/1000,p.db/1000))};
 }
 function umbrales(Q,nj,nb){
   if(umbrales.k===Q.toFixed(1))return umbrales.v;
@@ -153,6 +153,7 @@ function calc(){
   var T=(OWN+ATRIA)*f,row=el('div','row tot'),t=el('div','t');
   t.append(el('span',null,'Marco La Luna (0,4658 + Atria 0,1667)'),el('span',null,isNaN(base)?'—':fx(T,4)+' acc. · '+fx(T*base,3)+' l/s · '+Math.round(T*base*86400).toLocaleString('es-CL')+' L/día'));
   row.append(t);box.append(row);
+  [['capA','a','capA'],['capB','b','capB']].forEach(function(x){var e=$(x[0]);if(!M||Qlh<=0){e.textContent='';return}var need=M0[x[1]],cap=M[x[2]],L=function(v){return Math.round(v).toLocaleString('es-CL')};e.className='capt'+(cap<need?' loss':'');e.textContent='Necesita conducir '+L(need)+' L/h ahora ('+L(need*100/Math.max(ap,1))+' con apertura al 100 %). Puede conducir hasta '+L(cap)+' L/h.'});
   var um=$('umbral');um.textContent=(!M||Qlh<=0)?'':umbrales(Qlh,'J.','B.');
   var ct=$('condtxt');ct.className='sub';
   if(!M)ct.textContent='';else{var per=M.r+M.spill,pp=Qlh>0?Math.round(per/Qlh*100):0;
