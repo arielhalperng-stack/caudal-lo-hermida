@@ -17,7 +17,8 @@ input:disabled{opacity:.8}
 .chk{display:flex;gap:8px;align-items:flex-start}.chk input{margin-top:3px}
 .row{margin:12px 0}.row .t{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}
 .row .t span:last-child{color:var(--mut);font-variant-numeric:tabular-nums;font-size:13px}
-.bar{height:10px;border-radius:5px;background:var(--soft);margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);border-radius:5px}
+.bar{height:12px;border-radius:6px;background:var(--soft);margin-top:5px;overflow:hidden;display:flex}.bar i{display:block;height:100%;background:var(--acc)}.bar i.rojo{background:#d1373a}.bar i.extra{background:#2e9e5b}
+.ley{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:6px 0 0}.ley i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .tot{border-top:1px solid var(--line);padding-top:10px;font-weight:600}
 svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}
 details summary{cursor:pointer;color:var(--mut);font-size:14px}
@@ -27,7 +28,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
 .cond{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.cond h2{font-size:15px}
 .inputs3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:8px 0}
 input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);font-weight:600}
-.loss{color:var(--gap)}
+.loss{color:#d1373a}
 #tip{font-size:13px;color:var(--mut);min-height:1.4em;font-variant-numeric:tabular-nums}
 </style></head><body><main>
 <header><h1>Canal Lo Hermida · Marco La Luna</h1></header>
@@ -46,18 +47,21 @@ input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);fon
     <label>Apertura hacia La Luna (%)<input type="text" inputmode="decimal" id="ap" value="50"></label>
   </div>
   <label class="chk"><input type="checkbox" id="auto" checked><span>Caudal automático (último dato del sitio). Desmarca para escribirlo a mano.</span></label>
-  <div id="filas"></div>
-  <div class="vaso"><div id="niveles"></div><p class="sub" id="vasotxt" style="margin:0"></p></div>
   <div class="cond">
-    <h2>¿Se conduce toda el agua?</h2>
-    <p class="sub">Desde el marco La Luna salen dos cañerías: la ranura de 24 mm hacia el marco donde J. (A. y J.) y la de 100 mm hacia el marco donde B. (R., B. y M.). Mueve la obstrucción para ver cuánto se pierde por el rebose. Modelo hidráulico preliminar de Paulo.</p>
+    <h2>Obstrucción en las cañerías</h2>
+    <p class="sub">Del marco La Luna salen dos cañerías: hacia el marco donde J. (A. y J.) y hacia el marco donde B. (R., B. y M.). Mueve los controles y mira cómo cambia lo que recibe cada uno, aquí abajo. Modelo hidráulico preliminar de Paulo.</p>
     <div class="inputs3">
-      <label>Obstrucción hacia marco donde J. <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"></label>
-      <label>Obstrucción hacia marco donde B. <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"></label>
-      <label>Obstrucción del rebose <b id="orV">0 %</b><input type="range" id="or" min="0" max="100" value="0"></label>
+      <label>Hacia marco donde J. <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"></label>
+      <label>Hacia marco donde B. <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"></label>
+      <label>Rebose <b id="orV">0 %</b><input type="range" id="or" min="0" max="100" value="0"></label>
     </div>
-    <p class="sub" id="condtxt" style="margin:0"></p>
+    <p class="sub" id="umbral" style="margin:0"></p>
   </div>
+  <h2 style="margin-top:14px">Lo que recibe cada uno</h2>
+  <p class="ley"><span><i style="background:var(--acc)"></i>Llega</span><span><i style="background:#d1373a"></i>No llega por obstrucción</span><span><i style="background:#2e9e5b"></i>Llega de más</span></p>
+  <div id="filas"></div>
+  <p class="sub" id="condtxt" style="margin:0 0 4px"></p>
+  <div class="vaso"><div id="niveles"></div><p class="sub" id="vasotxt" style="margin:0"></p></div>
   <details style="margin-top:8px"><summary>Ajustes</summary>
     <div class="inputs">
       <label>Total de acciones del canal<input type="text" inputmode="decimal" id="tot" value="100"></label>
@@ -107,20 +111,27 @@ function calc(){
   if($('auto').checked&&last){$('q').value=fx(last.q,1);$('q').disabled=true}else $('q').disabled=false;
   var q=num('q',NaN),ap=Math.max(0,num('ap',100)),tot=num('tot',100)||100,per=num('per',0);
   var base=q*(1-per/100)/tot,f=ap/100,box=$('filas');box.replaceChildren();
-  var maxq=ACC[0][1]*K*f*base;
+  var maxq=0;
   var oa=+$('oa').value,ob=+$('ob').value,orr=+$('or').value;$('oaV').textContent=oa+' %';$('obV').textContent=ob+' %';$('orV').textContent=orr+' %';
-  var Qlh=(OWN+ATRIA)*f*base*3600,M=isNaN(Qlh)?null:paulo(Qlh,oa,ob,orr),sum={a:0,b:0};ACC.forEach(function(r){sum[RAMA[r[0]]]+=r[1]});
+  var Qlh=(OWN+ATRIA)*f*base*3600,M=isNaN(Qlh)?null:paulo(Qlh,oa,ob,orr),M0=M?paulo(Qlh,0,0,0):null,sum={a:0,b:0};ACC.forEach(function(r){sum[RAMA[r[0]]]+=r[1]});
+  ACC.forEach(function(r){var vt=r[1]*K*f*base,v=M?M[RAMA[r[0]]]*r[1]/sum[RAMA[r[0]]]/3600:vt;maxq=Math.max(maxq,vt||0,v||0)});
   ACC.forEach(function(r){
     var acc=r[1]*K*f,vt=acc*base,v=M?M[RAMA[r[0]]]*r[1]/sum[RAMA[r[0]]]/3600:NaN,lost=vt>0?Math.round((1-v/vt)*100):0,row=el('div','row'),t=el('div','t');
-    t.append(el('span',null,r[0]+' ('+fx(r[1],4)+')'),el('span',null,isNaN(v)?'—':fx(acc,4)+' acc. · '+fx(v,3)+' l/s · '+Math.round(v*86400).toLocaleString('es-CL')+' L/día'+(lost>0?' · −'+lost+' %':lost<0?' · +'+(-lost)+' %':'')));if(lost>0)t.lastChild.className='loss';
-    var b=el('div','bar'),i=el('i');i.style.width=(isNaN(v)||!maxq?0:Math.max(1,v/maxq*100))+'%';b.append(i);row.append(t,b);box.append(row);
+    var ld=function(x){return Math.round(x*86400).toLocaleString('es-CL')},txt;
+    if(isNaN(v))txt='—';else if(lost>0)txt='llegan '+ld(v)+' de '+ld(vt)+' L/día · −'+lost+' %';else if(lost<0)txt='llegan '+ld(v)+' L/día · le tocan '+ld(vt)+' · +'+(-lost)+' %';else txt=fx(v,3)+' l/s · '+ld(v)+' L/día';
+    t.append(el('span',null,r[0]+' ('+fx(r[1],4)+')'),el('span',lost>0?'loss':null,txt));
+    var b=el('div','bar'),w=function(x){return(isNaN(x)||!maxq?0:x/maxq*100)+'%'},i=el('i');i.style.width=w(Math.min(v,vt));b.append(i);
+    if(v<vt){var rd=el('i','rojo');rd.style.width=w(vt-v);b.append(rd)}else if(v>vt){var gn=el('i','extra');gn.style.width=w(v-vt);b.append(gn)}
+    row.append(t,b);box.append(row);
   });
   var T=(OWN+ATRIA)*f,row=el('div','row tot'),t=el('div','t');
   t.append(el('span',null,'Marco La Luna (0,4658 + Atria 0,1667)'),el('span',null,isNaN(base)?'—':fx(T,4)+' acc. · '+fx(T*base,3)+' l/s · '+Math.round(T*base*86400).toLocaleString('es-CL')+' L/día'));
   row.append(t);box.append(row);
+  var um=$('umbral');if(!M0||Qlh<=0)um.textContent='';else{var th=function(k){var lo=0,hi=100;for(var i=0;i<7;i++){var m=(lo+hi)/2,r=k==='a'?paulo(Qlh,m,0,0):paulo(Qlh,0,m,0);if(r[k]<M0[k]*0.98)hi=m;else lo=m}return Math.round(hi)};
+    um.textContent='Con el caudal de ahora, la obstrucción empieza a notarse desde '+th('a')+' % hacia donde J. y desde '+th('b')+' % hacia donde B. Bajo eso, la cañería igual conduce todo.'}
   var ct=$('condtxt');ct.className='sub';
   if(!M)ct.textContent='';else{var per=M.r+M.spill,pp=Qlh>0?Math.round(per/Qlh*100):0;
-    ct.textContent='Llegan '+Math.round(Qlh)+' L/h al marco: '+Math.round(M.a)+' L/h van hacia donde J., '+Math.round(M.b)+' L/h hacia donde B'+(per>0.5?' y '+Math.round(per)+' L/h ('+pp+' %) se pierden por el rebose'+(M.spill>0.5?' o desbordan el cajón':'')+'.':'. Sin rebose: se conduce todo.')+((oa||ob)&&per<=0.5?' El agua que no pasa por una cañería obstruida se va por la otra.':'');
+    ct.textContent='Llegan '+Math.round(Qlh)+' L/h al marco: '+Math.round(M.a)+' L/h van hacia donde J., '+Math.round(M.b)+' L/h hacia donde B'+(per>0.5?' y '+Math.round(per)+' L/h ('+pp+' %) se pierden por el rebose'+(M.spill>0.5?' o desbordan el cajón':'')+'.':'. Sin rebose: se conduce todo.')+(Math.abs(M.a-M0.a)>Qlh*0.01&&per<=0.5?' Lo que no pasa por la cañería obstruida se va por la otra.':'');
     if(per>0.5)ct.className='sub loss';}
   var nv=$('niveles');nv.replaceChildren();var W=150,H=150,svg=S('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Vaso con el nivel de apertura hacia el marco La Luna'});
   var full=(OWN+ATRIA)*base,top=10,bot=140,xl=8,xr=78,lv=Math.min(100,ap),yl=bot-(bot-top)*lv/100;
