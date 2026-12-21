@@ -29,6 +29,11 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
 .inputs3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:8px 0}
 input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);font-weight:600}
 .loss{color:#d1373a}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);padding:0 2px;margin-top:-2px}
+.seg{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:8px}
+.seg button{font:inherit;font-size:13px;padding:9px 0;border:1px solid var(--line);background:var(--bg);color:var(--mut);border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
+.seg button.on{background:var(--soft);color:var(--fg)}.seg button.cur{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+.reb{border-top:1px dashed var(--line);padding-top:8px}
 #tip{font-size:13px;color:var(--mut);min-height:1.4em;font-variant-numeric:tabular-nums}
 </style></head><body><main>
 <header><h1>Canal Lo Hermida · Marco La Luna</h1></header>
@@ -42,18 +47,20 @@ input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);fon
 <section class="card">
   <h2>¿Cuánta agua debería llegar?</h2>
   <p class="sub">Cada acción es el 1 % del caudal del canal. La apertura es qué tan abierta está la salida del marco madre hacia el marco La Luna. Incluye el agua del comodato Atria, repartida según las acciones propias.</p>
-  <div class="inputs">
-    <label>Caudal del canal (l/s)<input type="text" inputmode="decimal" id="q"></label>
-    <label>Apertura hacia La Luna (%)<input type="text" inputmode="decimal" id="ap" value="50"></label>
-  </div>
+  <label>Caudal del canal (l/s)<input type="text" inputmode="decimal" id="q"></label>
   <label class="chk"><input type="checkbox" id="auto" checked><span>Caudal automático (último dato del sitio). Desmarca para escribirlo a mano.</span></label>
+  <div class="cond" style="border-top:0;padding-top:0">
+    <h2>Apertura hacia La Luna: <span id="apV">50</span> %</h2>
+    <input type="hidden" id="ap" value="50">
+    <div class="seg" id="seg" role="group" aria-label="Apertura hacia La Luna en porcentaje"><button type="button" data-v="10">10</button><button type="button" data-v="20">20</button><button type="button" data-v="30">30</button><button type="button" data-v="40">40</button><button type="button" data-v="50">50</button><button type="button" data-v="60">60</button><button type="button" data-v="70">70</button><button type="button" data-v="80">80</button><button type="button" data-v="90">90</button><button type="button" data-v="100">100</button></div>
+  </div>
   <div class="cond">
     <h2>Obstrucción en las cañerías</h2>
     <p class="sub">Del marco La Luna salen dos cañerías: hacia el marco donde J. (A. y J.) y hacia el marco donde B. (R., B. y M.). Mueve los controles y mira cómo cambia lo que recibe cada uno, aquí abajo. Modelo hidráulico preliminar de Paulo.</p>
     <div class="inputs3">
-      <label>Hacia marco donde J. <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"></label>
-      <label>Hacia marco donde B. <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"></label>
-      <label>Rebose <b id="orV">0 %</b><input type="range" id="or" min="0" max="100" value="0"></label>
+      <label>Hacia marco donde J. <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></label>
+      <label>Hacia marco donde B. <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></label>
+      <label>Rebose <b id="orV">0 %</b><input type="range" id="or" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></label>
     </div>
     <p class="sub" id="umbral" style="margin:0"></p>
   </div>
@@ -124,6 +131,7 @@ function calc(){
   var last=L[L.length-1];
   if($('auto').checked&&last){$('q').value=fx(last.q,1);$('q').disabled=true}else $('q').disabled=false;
   var q=num('q',NaN),ap=Math.max(0,num('ap',100)),tot=num('tot',100)||100,per=num('per',0);
+  $('apV').textContent=ap;Array.prototype.forEach.call($('seg').children,function(b){var v=+b.getAttribute('data-v');b.className=v===ap?'cur':v<ap?'on':'';b.setAttribute('aria-pressed',v===ap)});
   var base=q*(1-per/100)/tot,f=ap/100,box=$('filas');box.replaceChildren();
   var maxq=0;
   var oa=+$('oa').value,ob=+$('ob').value,orr=+$('or').value;$('oaV').textContent=oa+' %';$('obV').textContent=ob+' %';$('orV').textContent=orr+' %';
@@ -138,6 +146,10 @@ function calc(){
     if(v<vt){var rd=el('i','rojo');rd.style.width=w(vt-v);b.append(rd)}else if(v>vt){var gn=el('i','extra');gn.style.width=w(v-vt);b.append(gn)}
     row.append(t,b);box.append(row);
   });
+  if(M){var pr=M.r+M.spill,rr=el('div','row reb'),rt=el('div','t');
+    if(pr>0.5){rt.append(el('span','loss','Rebose activo'),el('span','loss','se pierden '+Math.round(pr).toLocaleString('es-CL')+' L/h · '+fx(pr/3600,3)+' l/s · '+Math.round(pr/Qlh*100)+' % de lo que llega'));var rb=el('div','bar'),ri=el('i','rojo');ri.style.width=Math.max(1,pr/Qlh*100)+'%';rb.append(ri);rr.append(rt,rb)}
+    else{rt.append(el('span',null,'Rebose'),el('span',null,'inactivo · 0 l/s'));rr.append(rt)}
+    box.append(rr)}
   var T=(OWN+ATRIA)*f,row=el('div','row tot'),t=el('div','t');
   t.append(el('span',null,'Marco La Luna (0,4658 + Atria 0,1667)'),el('span',null,isNaN(base)?'—':fx(T,4)+' acc. · '+fx(T*base,3)+' l/s · '+Math.round(T*base*86400).toLocaleString('es-CL')+' L/día'));
   row.append(t);box.append(row);
@@ -186,6 +198,7 @@ function head(){
   if(age>180){txt+=' · dato con '+Math.round(age/60)+' h de antigüedad';w.className='sub warn'}
   w.textContent=txt;
 }
+$('seg').addEventListener('click',function(e){var v=e.target.getAttribute&&e.target.getAttribute('data-v');if(v){$('ap').value=v;calc()}});
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(chart,150)});
 ['q','ap','tot','per','auto','oa','ob','or'].forEach(function(id){$(id).addEventListener('input',calc)});
 fetch('data/historial.json?t='+Date.now()).then(function(r){return r.json()}).then(function(j){
