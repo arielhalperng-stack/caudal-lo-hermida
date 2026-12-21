@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caudal Canal Lo Hermida · Marco La Luna</title>
+<style>
+:root{--bg:#f6f4ef;--panel:#fff;--fg:#1c1b19;--mut:#6b675f;--line:#e2ded5;--acc:#1f6fb2;--soft:#d9e6f2;--gap:#c2410c}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--panel:#1f1f1d;--fg:#eceae4;--mut:#a09c93;--line:#34332f;--acc:#5aa9e6;--soft:#2a3b4a;--gap:#f59e0b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 14px 40px;display:grid;gap:16px}
+h1{font:400 26px/1.2 Georgia,serif;margin:0}h2{font-size:17px;margin:0 0 4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.sub{color:var(--mut);font-size:13px;margin:0 0 10px}
+.big{font:400 44px/1 Georgia,serif;font-variant-numeric:tabular-nums}.big small{font:14px system-ui;color:var(--mut)}
+.inputs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+input[type=text]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+input:disabled{opacity:.8}
+.chk{display:flex;gap:8px;align-items:flex-start}.chk input{margin-top:3px}
+.row{margin:12px 0}.row .t{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}
+.row .t span:last-child{color:var(--mut);font-variant-numeric:tabular-nums;font-size:13px}
+.bar{height:10px;border-radius:5px;background:var(--soft);margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);border-radius:5px}
+.tot{border-top:1px solid var(--line);padding-top:10px;font-weight:600}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:11px}
+details summary{cursor:pointer;color:var(--mut);font-size:14px}
+.note{color:var(--mut);font-size:12px}.warn{color:var(--gap)}
+.vaso{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.vaso .sub b{color:var(--fg)}
+#tip{font-size:13px;color:var(--mut);min-height:1.4em;font-variant-numeric:tabular-nums}
+</style></head><body><main>
+<header><h1>Canal Lo Hermida · Marco La Luna</h1></header>
+
+<section class="card">
+  <p class="sub">Agua que entra al canal por la bocatoma</p>
+  <div class="big"><span id="ultimo">—</span> <small>litros por segundo</small></div>
+  <p class="sub" id="cuando" style="margin:6px 0 0">Cargando…</p>
+</section>
+
+<section class="card">
+  <h2>¿Cuánta agua debería llegar?</h2>
+  <p class="sub">Cada acción es el 1 % del caudal del canal. La apertura es qué tan abierta está la salida del marco madre hacia el marco La Luna. Incluye el agua del comodato Atria, repartida según las acciones propias.</p>
+  <div class="inputs">
+    <label>Caudal del canal (l/s)<input type="text" inputmode="decimal" id="q"></label>
+    <label>Apertura hacia La Luna (%)<input type="text" inputmode="decimal" id="ap" value="50"></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="auto" checked><span>Caudal automático (último dato del sitio). Desmarca para escribirlo a mano.</span></label>
+  <div id="filas"></div>
+  <div class="vaso"><div id="niveles"></div><p class="sub" id="vasotxt" style="margin:0"></p></div>
+  <details style="margin-top:8px"><summary>Ajustes</summary>
+    <div class="inputs">
+      <label>Total de acciones del canal<input type="text" inputmode="decimal" id="tot" value="100"></label>
+      <label>Pérdida hasta el marco (%)<input type="text" inputmode="decimal" id="per" value="0"></label>
+    </div>
+  </details>
+</section>
+
+<section class="card">
+  <h2>Caudal de los últimos 7 días</h2>
+  <p class="sub">Cada punto es una lectura publicada. Las zonas sombreadas son huecos de más de 2 horas sin datos; no se interpola.</p>
+  <div id="chart"></div><div id="tip"></div>
+</section>
+
+<p class="note">Datos de canallohermida.cl, leídos una vez por hora. Acciones del marco La Luna (parcela 15A2): propias 0,4658; comodato Atria 0,1667. Cálculo referencial entre vecinos; no es información oficial de la Asociación de Canalistas.</p>
+</main>
+<script>
+(function(){
+var ACC=[['R.',0.1750],['B.',0.1500],['A.',0.0612],['M.',0.0500],['J.',0.0296]],ATRIA=0.1667;
+var OWN=ACC.reduce(function(a,r){return a+r[1]},0),K=(OWN+ATRIA)/OWN,L=[];
+var $=function(id){return document.getElementById(id)},DOW=['dom','lun','mar','mié','jue','vie','sáb'];
+function pad(n){return(n<10?'0':'')+n}
+function fx(n,d){return n.toFixed(d).replace('.',',')}
+function num(id,def){var s=($(id).value||'').trim().replace(',','.');var v=parseFloat(s);return isNaN(v)?def:v}
+function ts(s){var m=s.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/);return Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])/60000}
+function fT(t){var d=new Date(t*60000);return DOW[d.getUTCDay()]+' '+d.getUTCDate()+', '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
+function nowCL(){var p={};new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value});return Date.UTC(+p.year,p.month-1,+p.day,+p.hour%24,+p.minute)/60000}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function S(tag,at){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in at)e.setAttribute(k,at[k]);return e}
+
+function calc(){
+  var last=L[L.length-1];
+  if($('auto').checked&&last){$('q').value=fx(last.q,1);$('q').disabled=true}else $('q').disabled=false;
+  var q=num('q',NaN),ap=Math.max(0,num('ap',100)),tot=num('tot',100)||100,per=num('per',0);
+  var base=q*(1-per/100)/tot,f=ap/100,box=$('filas');box.replaceChildren();
+  var maxq=ACC[0][1]*K*f*base;
+  ACC.forEach(function(r){
+    var acc=r[1]*K*f,v=acc*base,row=el('div','row'),t=el('div','t');
+    t.append(el('span',null,r[0]+' ('+fx(r[1],4)+')'),el('span',null,isNaN(v)?'—':fx(acc,4)+' acc. · '+fx(v,3)+' l/s · '+Math.round(v*86400).toLocaleString('es-CL')+' L/día'));
+    var b=el('div','bar'),i=el('i');i.style.width=(isNaN(v)||!maxq?0:Math.max(1,v/maxq*100))+'%';b.append(i);row.append(t,b);box.append(row);
+  });
+  var T=(OWN+ATRIA)*f,row=el('div','row tot'),t=el('div','t');
+  t.append(el('span',null,'Marco La Luna (0,4658 + Atria 0,1667)'),el('span',null,isNaN(base)?'—':fx(T,4)+' acc. · '+fx(T*base,3)+' l/s · '+Math.round(T*base*86400).toLocaleString('es-CL')+' L/día'));
+  row.append(t);box.append(row);
+  var nv=$('niveles');nv.replaceChildren();var W=150,H=150,svg=S('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Vaso con el nivel de apertura hacia el marco La Luna'});
+  var full=(OWN+ATRIA)*base,top=10,bot=140,xl=8,xr=78,lv=Math.min(100,ap),yl=bot-(bot-top)*lv/100;
+  var cp=S('clipPath',{id:'vc'});cp.append(S('path',{d:'M'+xl+' '+top+'L'+xr+' '+top+'L'+(xr-8)+' '+bot+'L'+(xl+8)+' '+bot+'Z'}));svg.append(cp);
+  var wt=S('rect',{x:0,y:yl,width:W,height:bot-yl,'clip-path':'url(#vc)'});wt.style.fill='var(--acc)';wt.style.opacity=.85;svg.append(wt);
+  var gl=S('path',{d:'M'+xl+' '+top+'L'+(xl+8)+' '+bot+'L'+(xr-8)+' '+bot+'L'+xr+' '+top,fill:'none'});gl.style.stroke='var(--mut)';gl.style.strokeWidth=2;svg.append(gl);
+  for(var p=10;p<=100;p+=10){var y=bot-(bot-top)*p/100,big=p%50===0,tk=S('line',{x1:xr+3,x2:xr+(big?12:7),y1:y,y2:y});tk.style.stroke='var(--mut)';svg.append(tk);
+    if(big){var a=S('text',{x:xr+16,y:y+4});a.textContent=p+' %';svg.append(a)}}
+  nv.append(svg);
+  var vt=$('vasotxt');vt.replaceChildren();
+  if(isNaN(full))vt.textContent='Escribe el caudal para ver el nivel.';
+  else{vt.append('Con la salida al ',el('b',null,fx(ap,0)+' %'),' llegan ',el('b',null,fx(full*ap/100,3)+' l/s'),' al marco. Abierta al 100 % serían '+fx(full,3)+' l/s ('+Math.round(full*86400).toLocaleString('es-CL')+' L/día).')}
+}
+function chart(){
+  var box=$('chart');box.replaceChildren();if(!L.length)return;
+  var end=L[L.length-1].t,D=L.filter(function(r){return r.t>=end-7*1440});
+  var W=Math.max(280,box.clientWidth||700),H=Math.round(Math.min(280,Math.max(200,W*0.42))),m={l:30,r:8,t:10,b:24},svg=S('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Caudal en litros por segundo, últimos 7 días'});
+  var t0=D[0].t,t1=end,mx=Math.max.apply(null,D.map(function(r){return r.q}))*1.1||1;
+  var X=function(t){return m.l+(t-t0)/(t1-t0||1)*(W-m.l-m.r)},Y=function(v){return H-m.b-v/mx*(H-m.t-m.b)};
+  for(var g=0;g<=4;g++){var v=mx*g/4,ln=S('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v)});ln.style.stroke='var(--line)';svg.append(ln);var tx=S('text',{x:m.l-5,y:Y(v)+4,'text-anchor':'end'});tx.textContent=Math.round(v);svg.append(tx)}
+  for(var d=Math.ceil(t0/1440)*1440;d<=t1;d+=1440){var l2=S('line',{x1:X(d),x2:X(d),y1:m.t,y2:H-m.b});l2.style.stroke='var(--line)';svg.append(l2);if(W>520||((d/1440)%2===0)){var t2=S('text',{x:X(d)+3,y:H-7});t2.textContent=fT(d).split(',')[0];svg.append(t2)}}
+  var seg='',path='';
+  D.forEach(function(r,i){
+    if(i&&r.t-D[i-1].t>120){var rc=S('rect',{x:X(D[i-1].t),y:m.t,width:Math.max(1,X(r.t)-X(D[i-1].t)),height:H-m.t-m.b});rc.style.fill='var(--gap)';rc.style.opacity=.14;svg.append(rc);path+=seg;seg=''}
+    seg+=(seg?'L':'M')+X(r.t).toFixed(1)+' '+Y(r.q).toFixed(1);
+  });path+=seg;
+  var p=S('path',{d:path,fill:'none'});p.style.stroke='var(--acc)';p.style.strokeWidth=2;svg.append(p);
+  D.forEach(function(r){var c=S('circle',{cx:X(r.t),cy:Y(r.q),r:2.2});c.style.fill='var(--acc)';svg.append(c)});
+  var mk=S('circle',{r:5,fill:'none'});mk.style.stroke='var(--fg)';mk.style.display='none';svg.append(mk);
+  function mv(ev){var b=svg.getBoundingClientRect(),cx=(ev.touches?ev.touches[0].clientX:ev.clientX),t=t0+((cx-b.left)/b.width*W-m.l)/(W-m.l-m.r)*(t1-t0),best=D[0];D.forEach(function(r){if(Math.abs(r.t-t)<Math.abs(best.t-t))best=r});mk.style.display='';mk.setAttribute('cx',X(best.t));mk.setAttribute('cy',Y(best.q));$('tip').textContent=fT(best.t)+' · '+fx(best.q,1)+' l/s'}
+  svg.addEventListener('pointermove',mv);svg.addEventListener('touchmove',mv,{passive:true});
+  box.append(svg);
+}
+function head(){
+  var last=L[L.length-1];if(!last){$('cuando').textContent='No hay datos disponibles.';return}
+  $('ultimo').textContent=fx(last.q,1);
+  var age=nowCL()-last.t,w=$('cuando');
+  var txt='Lectura de '+fT(last.t)+' (hora de Chile)';
+  if(age>180){txt+=' · dato con '+Math.round(age/60)+' h de antigüedad';w.className='sub warn'}
+  w.textContent=txt;
+}
+var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(chart,150)});
+['q','ap','tot','per','auto'].forEach(function(id){$(id).addEventListener('input',calc)});
+fetch('data/historial.json?t='+Date.now()).then(function(r){return r.json()}).then(function(j){
+  L=j.filter(function(r){return r&&r.date&&r.caudal_ls!=null}).map(function(r){return{t:ts(r.date),q:+r.caudal_ls}}).sort(function(a,b){return a.t-b.t});
+  head();calc();chart();
+}).catch(function(){$('cuando').textContent='No se pudieron cargar los datos.';$('auto').checked=false;calc()});
+})();
+</script></body></html>
