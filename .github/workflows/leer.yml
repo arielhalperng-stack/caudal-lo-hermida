@@ -1,0 +1,25 @@
+name: Leer caudal
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: leer
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer datos del sitio del canal
+        run: |
+          mkdir -p data
+          curl -fsS -m 60 -A "Mozilla/5.0 (tablero vecinal caudal-lo-hermida, 1 lectura por hora)" -e "https://www.canallohermida.cl/mediciones-en-linea-de-niveles-de-agua-2/" "https://www.canallohermida.cl/wp/wp-content/plugins/nanotek_admin_latamsas/proxy/proxy.php?filter=2" -o data/ultimo.json
+          wc -c data/ultimo.json
+      - name: Guardar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Lectura $(date -u +%FT%RZ)"
+          git push
