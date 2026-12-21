@@ -88,12 +88,13 @@ input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);fon
 (function(){
 var ACC=[['R.',0.1750],['B.',0.1500],['A.',0.0612],['M.',0.0500],['J.',0.0296]],ATRIA=0.1667;
 var OWN=ACC.reduce(function(a,r){return a+r[1]},0),K=(OWN+ATRIA)/OWN,L=[];
-var $=function(id){return document.getElementById(id)},DOW=['dom','lun','mar','mié','jue','vie','sáb'];
+var $=function(id){return document.getElementById(id)},DOW=['dom','lun','mar','mié','jue','vie','sáb'],DOWL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function pad(n){return(n<10?'0':'')+n}
 function fx(n,d){return n.toFixed(d).replace('.',',')}
 function num(id,def){var s=($(id).value||'').trim().replace(',','.');var v=parseFloat(s);return isNaN(v)?def:v}
 function ts(s){var m=s.match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/);return Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])/60000}
-function fT(t){var d=new Date(t*60000);return DOW[d.getUTCDay()]+' '+d.getUTCDate()+', '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
+function fL(t){var d=new Date(t*60000);return DOWL[d.getUTCDay()]+' '+d.getUTCDate()+' de '+MES[d.getUTCMonth()]+', '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
+function fT(t){var d=new Date(t*60000);return DOW[d.getUTCDay()]+' '+d.getUTCDate()+' '+MES[d.getUTCMonth()].slice(0,3)+', '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
 function nowCL(){var p={};new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value});return Date.UTC(+p.year,p.month-1,+p.day,+p.hour%24,+p.minute)/60000}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function S(tag,at){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in at)e.setAttribute(k,at[k]);return e}
@@ -188,7 +189,7 @@ function head(){
   var last=L[L.length-1];if(!last){$('cuando').textContent='No hay datos disponibles.';return}
   $('ultimo').textContent=fx(last.q,1);
   var age=nowCL()-last.t,w=$('cuando');
-  var txt='Lectura de '+fT(last.t)+' (hora de Chile)';
+  var txt='Lectura del '+fL(last.t)+' (hora de Chile)';
   if(age>180){txt+=' · dato con '+Math.round(age/60)+' h de antigüedad';w.className='sub warn'}
   w.textContent=txt;
 }
