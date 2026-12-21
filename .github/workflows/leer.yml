@@ -16,6 +16,21 @@ jobs:
           mkdir -p data
           curl -fsS -m 60 -A "Mozilla/5.0 (tablero vecinal caudal-lo-hermida, 1 lectura por hora)" -e "https://www.canallohermida.cl/mediciones-en-linea-de-niveles-de-agua-2/" "https://www.canallohermida.cl/wp/wp-content/plugins/nanotek_admin_latamsas/proxy/proxy.php?filter=2" -o data/ultimo.json
           wc -c data/ultimo.json
+      - name: Acumular historial
+        run: |
+          python3 - <<'PY'
+          import json, os
+          new = json.load(open('data/ultimo.json'))
+          assert isinstance(new, list)
+          p = 'data/historial.json'
+          old = json.load(open(p)) if os.path.exists(p) else []
+          m = {r['date']: r for r in old}
+          for r in new:
+              if isinstance(r, dict) and r.get('date') and r.get('caudal_ls') is not None:
+                  m[r['date']] = {'date': r['date'], 'caudal_ls': r['caudal_ls'], 'level': r.get('level')}
+          json.dump([m[k] for k in sorted(m)], open(p, 'w'), separators=(',', ':'))
+          print(len(m), 'lecturas')
+          PY
       - name: Guardar
         run: |
           git config user.name "github-actions[bot]"
