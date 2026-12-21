@@ -105,6 +105,20 @@ function paulo(q,oa,ob,orr){
   var lo=Math.min(p.za,p.zb,p.crest)/1000,h=q?bisect(lo,p.top/1000,function(h){return cl(h).total-q}):lo,s=cl(h);
   return{a:s.a.q,b:s.b.q,r:s.r,spill:Math.max(0,q-s.total),H:h*1000};
 }
+function umbrales(Q,nj,nb){
+  if(umbrales.k===Q.toFixed(1))return umbrales.v;
+  var M0=paulo(Q,0,0,0),th=function(f,ok){var lo=0,hi=100;for(var i=0;i<7;i++){var m=(lo+hi)/2;if(ok(f(m)))hi=m;else lo=m}return Math.round(hi)};
+  var ta=th(function(m){return paulo(Q,m,0,0)},function(r){return r.a<M0.a*0.98}),tb=th(function(m){return paulo(Q,0,m,0)},function(r){return r.b<M0.b*0.98});
+  var xa=paulo(Q,100,0,0),xb=paulo(Q,0,100,0),la=xa.r+xa.spill,lb=xb.r+xb.spill,L=function(x){return Math.round(x).toLocaleString('es-CL')};
+  var s='Con el caudal de ahora ('+L(Q)+' L/h al marco), la obstrucción empieza a notarse desde '+ta+' % hacia donde '+nj+' y desde '+tb+' % hacia donde '+nb+'. Bajo eso, cada cañería igual conduce lo suyo. ';
+  if(la<1&&lb<1)s+='Aunque una de las dos se tape por completo, la otra se lleva toda el agua sin rebose. ';
+  else s+='Si se tapa por completo hacia donde '+nj+', '+(la<1?'no hay rebose':'rebosan '+L(la)+' L/h')+'; si se tapa por completo hacia donde '+nb+', '+(lb<1?'no hay rebose':'rebosan '+L(lb)+' L/h')+'. ';
+  var both=paulo(Q,100,100,0);
+  if(both.r+both.spill>1){var t2=th(function(m){return paulo(Q,m,m,0)},function(r){return r.r+r.spill>1});s+='El rebose empieza cuando las dos están tapadas en '+t2+' % o más. ';}
+  if(!umbrales.cap){var lo=0,hi=20000;for(var i=0;i<12;i++){var m=(lo+hi)/2,r=paulo(m,0,0,0);if(r.r+r.spill>1)hi=m;else lo=m}umbrales.cap=lo;}
+  s+='Con las cañerías limpias, el marco conduce hasta unos '+L(umbrales.cap)+' L/h ('+(umbrales.cap/3600).toFixed(2).replace('.',',')+' l/s) antes de rebosar.';
+  s=s.replace(/\.\./g,'.');umbrales.k=Q.toFixed(1);umbrales.v=s;return s;
+}
 var RAMA={'A.':'a','J.':'a','R.':'b','B.':'b','M.':'b'};
 function calc(){
   var last=L[L.length-1];
@@ -127,8 +141,7 @@ function calc(){
   var T=(OWN+ATRIA)*f,row=el('div','row tot'),t=el('div','t');
   t.append(el('span',null,'Marco La Luna (0,4658 + Atria 0,1667)'),el('span',null,isNaN(base)?'—':fx(T,4)+' acc. · '+fx(T*base,3)+' l/s · '+Math.round(T*base*86400).toLocaleString('es-CL')+' L/día'));
   row.append(t);box.append(row);
-  var um=$('umbral');if(!M0||Qlh<=0)um.textContent='';else{var th=function(k){var lo=0,hi=100;for(var i=0;i<7;i++){var m=(lo+hi)/2,r=k==='a'?paulo(Qlh,m,0,0):paulo(Qlh,0,m,0);if(r[k]<M0[k]*0.98)hi=m;else lo=m}return Math.round(hi)};
-    um.textContent='Con el caudal de ahora, la obstrucción empieza a notarse desde '+th('a')+' % hacia donde J. y desde '+th('b')+' % hacia donde B. Bajo eso, la cañería igual conduce todo.'}
+  var um=$('umbral');um.textContent=(!M||Qlh<=0)?'':umbrales(Qlh,'J.','B.');
   var ct=$('condtxt');ct.className='sub';
   if(!M)ct.textContent='';else{var per=M.r+M.spill,pp=Qlh>0?Math.round(per/Qlh*100):0;
     ct.textContent='Llegan '+Math.round(Qlh)+' L/h al marco: '+Math.round(M.a)+' L/h van hacia donde J., '+Math.round(M.b)+' L/h hacia donde B'+(per>0.5?' y '+Math.round(per)+' L/h ('+pp+' %) se pierden por el rebose'+(M.spill>0.5?' o desbordan el cajón':'')+'.':'. Sin rebose: se conduce todo.')+(Math.abs(M.a-M0.a)>Qlh*0.01&&per<=0.5?' Lo que no pasa por la cañería obstruida se va por la otra.':'');
