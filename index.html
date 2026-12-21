@@ -24,6 +24,10 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
 .note{color:var(--mut);font-size:12px}.warn{color:var(--gap)}
 .vaso{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
 .vaso .sub b{color:var(--fg)}
+.cond{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.cond h2{font-size:15px}
+.inputs3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:8px 0}
+input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);font-weight:600}
+.loss{color:var(--gap)}
 #tip{font-size:13px;color:var(--mut);min-height:1.4em;font-variant-numeric:tabular-nums}
 </style></head><body><main>
 <header><h1>Canal Lo Hermida · Marco La Luna</h1></header>
@@ -44,6 +48,16 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
   <label class="chk"><input type="checkbox" id="auto" checked><span>Caudal automático (último dato del sitio). Desmarca para escribirlo a mano.</span></label>
   <div id="filas"></div>
   <div class="vaso"><div id="niveles"></div><p class="sub" id="vasotxt" style="margin:0"></p></div>
+  <div class="cond">
+    <h2>¿Se conduce toda el agua?</h2>
+    <p class="sub">Desde el marco La Luna salen dos cañerías: la ranura de 24 mm hacia el marco donde J. (A. y J.) y la de 100 mm hacia el marco donde B. (R., B. y M.). Mueve la obstrucción para ver cuánto se pierde por el rebose. Modelo hidráulico preliminar de Paulo.</p>
+    <div class="inputs3">
+      <label>Obstrucción hacia marco donde J. <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"></label>
+      <label>Obstrucción hacia marco donde B. <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"></label>
+      <label>Obstrucción del rebose <b id="orV">0 %</b><input type="range" id="or" min="0" max="100" value="0"></label>
+    </div>
+    <p class="sub" id="condtxt" style="margin:0"></p>
+  </div>
   <details style="margin-top:8px"><summary>Ajustes</summary>
     <div class="inputs">
       <label>Total de acciones del canal<input type="text" inputmode="decimal" id="tot" value="100"></label>
@@ -74,20 +88,40 @@ function nowCL(){var p={};new Intl.DateTimeFormat('en-CA',{timeZone:'America/San
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function S(tag,at){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in at)e.setAttribute(k,at[k]);return e}
 
+// Modelo hidráulico del marco La Luna, portado del simulador de Paulo (parámetros de diseño por defecto).
+function paulo(q,oa,ob,orr){
+  var p={cd:.62,ba:24.22,bb:100,za:0,zb:0,da:45,db:56,dr:56,ia:-90,ib:-90,ca:6840,cb:10800,cr:6840,ka:1.84,kb:1.84,crest:30,top:90};
+  function opening(y,D){var d=Math.max(0,Math.min(D,y)),s=0;for(var i=0;i<120;i++){var z=d*(i+.5)/120;s+=2*Math.sqrt(z*(D-z))*Math.sqrt(Math.max(0,19.62*(y-z)))*d/120}return p.cd*s*3600000}
+  function bisect(l,r,f){for(var i=0;i<44;i++){var m=(l+r)/2;if(f(m)>0)r=m;else l=m}return(l+r)/2}
+  var fa=1-oa/100,fb=1-ob/100,fr=1-orr/100;
+  function branch(h,b,D,cap,f,z,i,k){var head=Math.max(0,h-z);if(!head)return{q:0,y:i};if(!f||!cap)return{q:0,y:h};
+    var pipe=function(y){return f*Math.min(cap,opening(y-i,D))},weir=function(y){return k*b*Math.pow(head,1.5)*3600000*Math.pow(Math.max(0,1-Math.pow(Math.max(0,y-z)/head,1.5)),.385)};
+    var y=bisect(i,h,function(y){return pipe(y)-weir(y)});return{q:pipe(y),y:y}}
+  function cl(h){var a=branch(h,p.ba/1000,p.da/1000,p.ca,fa,p.za/1000,p.ia/1000,p.ka),b=branch(h,p.bb/1000,p.db/1000,p.cb,fb,p.zb/1000,p.ib/1000,p.kb),r=fr*Math.min(p.cr,opening(h-p.crest/1000,p.dr/1000));return{a:a,b:b,r:r,total:a.q+b.q+r}}
+  var lo=Math.min(p.za,p.zb,p.crest)/1000,h=q?bisect(lo,p.top/1000,function(h){return cl(h).total-q}):lo,s=cl(h);
+  return{a:s.a.q,b:s.b.q,r:s.r,spill:Math.max(0,q-s.total),H:h*1000};
+}
+var RAMA={'A.':'a','J.':'a','R.':'b','B.':'b','M.':'b'};
 function calc(){
   var last=L[L.length-1];
   if($('auto').checked&&last){$('q').value=fx(last.q,1);$('q').disabled=true}else $('q').disabled=false;
   var q=num('q',NaN),ap=Math.max(0,num('ap',100)),tot=num('tot',100)||100,per=num('per',0);
   var base=q*(1-per/100)/tot,f=ap/100,box=$('filas');box.replaceChildren();
   var maxq=ACC[0][1]*K*f*base;
+  var oa=+$('oa').value,ob=+$('ob').value,orr=+$('or').value;$('oaV').textContent=oa+' %';$('obV').textContent=ob+' %';$('orV').textContent=orr+' %';
+  var Qlh=(OWN+ATRIA)*f*base*3600,M=isNaN(Qlh)?null:paulo(Qlh,oa,ob,orr),sum={a:0,b:0};ACC.forEach(function(r){sum[RAMA[r[0]]]+=r[1]});
   ACC.forEach(function(r){
-    var acc=r[1]*K*f,v=acc*base,row=el('div','row'),t=el('div','t');
-    t.append(el('span',null,r[0]+' ('+fx(r[1],4)+')'),el('span',null,isNaN(v)?'—':fx(acc,4)+' acc. · '+fx(v,3)+' l/s · '+Math.round(v*86400).toLocaleString('es-CL')+' L/día'));
+    var acc=r[1]*K*f,vt=acc*base,v=M?M[RAMA[r[0]]]*r[1]/sum[RAMA[r[0]]]/3600:NaN,lost=vt>0?Math.round((1-v/vt)*100):0,row=el('div','row'),t=el('div','t');
+    t.append(el('span',null,r[0]+' ('+fx(r[1],4)+')'),el('span',null,isNaN(v)?'—':fx(acc,4)+' acc. · '+fx(v,3)+' l/s · '+Math.round(v*86400).toLocaleString('es-CL')+' L/día'+(lost>0?' · −'+lost+' %':lost<0?' · +'+(-lost)+' %':'')));if(lost>0)t.lastChild.className='loss';
     var b=el('div','bar'),i=el('i');i.style.width=(isNaN(v)||!maxq?0:Math.max(1,v/maxq*100))+'%';b.append(i);row.append(t,b);box.append(row);
   });
   var T=(OWN+ATRIA)*f,row=el('div','row tot'),t=el('div','t');
   t.append(el('span',null,'Marco La Luna (0,4658 + Atria 0,1667)'),el('span',null,isNaN(base)?'—':fx(T,4)+' acc. · '+fx(T*base,3)+' l/s · '+Math.round(T*base*86400).toLocaleString('es-CL')+' L/día'));
   row.append(t);box.append(row);
+  var ct=$('condtxt');ct.className='sub';
+  if(!M)ct.textContent='';else{var per=M.r+M.spill,pp=Qlh>0?Math.round(per/Qlh*100):0;
+    ct.textContent='Llegan '+Math.round(Qlh)+' L/h al marco: '+Math.round(M.a)+' L/h van hacia donde J., '+Math.round(M.b)+' L/h hacia donde B'+(per>0.5?' y '+Math.round(per)+' L/h ('+pp+' %) se pierden por el rebose'+(M.spill>0.5?' o desbordan el cajón':'')+'.':'. Sin rebose: se conduce todo.')+((oa||ob)&&per<=0.5?' El agua que no pasa por una cañería obstruida se va por la otra.':'');
+    if(per>0.5)ct.className='sub loss';}
   var nv=$('niveles');nv.replaceChildren();var W=150,H=150,svg=S('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Vaso con el nivel de apertura hacia el marco La Luna'});
   var full=(OWN+ATRIA)*base,top=10,bot=140,xl=8,xr=78,lv=Math.min(100,ap),yl=bot-(bot-top)*lv/100;
   var cp=S('clipPath',{id:'vc'});cp.append(S('path',{d:'M'+xl+' '+top+'L'+xr+' '+top+'L'+(xr-8)+' '+bot+'L'+(xl+8)+' '+bot+'Z'}));svg.append(cp);
@@ -129,7 +163,7 @@ function head(){
   w.textContent=txt;
 }
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(chart,150)});
-['q','ap','tot','per','auto'].forEach(function(id){$(id).addEventListener('input',calc)});
+['q','ap','tot','per','auto','oa','ob','or'].forEach(function(id){$(id).addEventListener('input',calc)});
 fetch('data/historial.json?t='+Date.now()).then(function(r){return r.json()}).then(function(j){
   L=j.filter(function(r){return r&&r.date&&r.caudal_ls!=null}).map(function(r){return{t:ts(r.date),q:+r.caudal_ls}}).sort(function(a,b){return a.t-b.t});
   head();calc();chart();
