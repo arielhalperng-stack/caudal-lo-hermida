@@ -46,20 +46,19 @@ input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);fon
 
 <section class="card">
   <h2>¿Cuánta agua debería llegar?</h2>
-  <p class="sub">Cada acción es el 1 % del caudal del canal. La apertura es qué tan abierta está la salida del marco madre hacia el marco La Luna. Incluye el agua del comodato Atria, repartida según las acciones propias.</p>
+  <p class="sub">1 acción = 1 % del caudal. Incluye Atria.</p>
   <label>Caudal del canal (l/s)<input type="text" inputmode="decimal" id="q"></label>
-  <label class="chk"><input type="checkbox" id="auto" checked><span>Caudal automático (último dato del sitio). Desmarca para escribirlo a mano.</span></label>
+  <label class="chk"><input type="checkbox" id="auto" checked><span>Caudal automático</span></label>
   <div class="cond" style="border-top:0;padding-top:0">
     <h2>Apertura hacia La Luna: <span id="apV">50</span> %</h2>
     <input type="hidden" id="ap" value="50">
     <div class="seg" id="seg" role="group" aria-label="Apertura hacia La Luna en porcentaje"><button type="button" data-v="10">10</button><button type="button" data-v="20">20</button><button type="button" data-v="30">30</button><button type="button" data-v="40">40</button><button type="button" data-v="50">50</button><button type="button" data-v="60">60</button><button type="button" data-v="70">70</button><button type="button" data-v="80">80</button><button type="button" data-v="90">90</button><button type="button" data-v="100">100</button></div>
   </div>
   <div class="cond">
-    <h2>Obstrucción en las cañerías</h2>
-    <p class="sub">Del marco La Luna salen dos cañerías: hacia el marco donde J. (A. y J.) y hacia el marco donde B. (R., B. y M.). Mueve los controles y mira cómo cambia lo que recibe cada uno, aquí abajo. Modelo hidráulico preliminar de Paulo.</p>
+    <h2>Obstrucción en las cañerías <small style="font-weight:400;color:var(--mut);font-size:12px">· modelo de Paulo</small></h2>
     <div class="inputs3">
-      <label>Hacia marco donde J. <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span class="capt" id="capA"></span></label>
-      <label>Hacia marco donde B. <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span class="capt" id="capB"></span></label>
+      <label>Hacia donde J. (A. y J.) <b id="oaV">0 %</b><input type="range" id="oa" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span class="capt" id="capA"></span></label>
+      <label>Hacia donde B. (R., B. y M.) <b id="obV">0 %</b><input type="range" id="ob" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span class="capt" id="capB"></span></label>
       <label>Rebose <b id="orV">0 %</b><input type="range" id="or" min="0" max="100" value="0"><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></label>
     </div>
     <p class="sub" id="umbral" style="margin:0"></p>
@@ -79,11 +78,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}label b{color:var(--fg);fon
 
 <section class="card">
   <h2>Caudal de los últimos 7 días</h2>
-  <p class="sub">Cada punto es una lectura publicada. Las zonas sombreadas son huecos de más de 2 horas sin datos; no se interpola.</p>
+  <p class="sub">Zonas sombreadas: más de 2 horas sin datos.</p>
   <div id="chart"></div><div id="tip"></div>
 </section>
 
-<p class="note">Datos de canallohermida.cl, leídos una vez por hora. Acciones del marco La Luna (parcela 15A2): propias 0,4658; comodato Atria 0,1667. Cálculo referencial entre vecinos; no es información oficial de la Asociación de Canalistas.</p>
+<p class="note">Datos de canallohermida.cl, una lectura por hora. Cálculo referencial entre vecinos, no oficial.</p>
 </main>
 <script>
 (function(){
@@ -116,15 +115,9 @@ function umbrales(Q,nj,nb){
   if(umbrales.k===Q.toFixed(1))return umbrales.v;
   var M0=paulo(Q,0,0,0),th=function(f,ok){var lo=0,hi=100;for(var i=0;i<7;i++){var m=(lo+hi)/2;if(ok(f(m)))hi=m;else lo=m}return Math.round(hi)};
   var ta=th(function(m){return paulo(Q,m,0,0)},function(r){return r.a<M0.a*0.98}),tb=th(function(m){return paulo(Q,0,m,0)},function(r){return r.b<M0.b*0.98});
-  var xa=paulo(Q,100,0,0),xb=paulo(Q,0,100,0),la=xa.r+xa.spill,lb=xb.r+xb.spill,L=function(x){return Math.round(x).toLocaleString('es-CL')};
-  var s='Con el caudal de ahora ('+L(Q)+' L/h al marco), la obstrucción empieza a notarse desde '+ta+' % hacia donde '+nj+' y desde '+tb+' % hacia donde '+nb+'. Bajo eso, cada cañería igual conduce lo suyo. ';
-  if(la<1&&lb<1)s+='Aunque una de las dos se tape por completo, la otra se lleva toda el agua sin rebose. ';
-  else s+='Si se tapa por completo hacia donde '+nj+', '+(la<1?'no hay rebose':'rebosan '+L(la)+' L/h')+'; si se tapa por completo hacia donde '+nb+', '+(lb<1?'no hay rebose':'rebosan '+L(lb)+' L/h')+'. ';
-  var both=paulo(Q,100,100,0);
-  if(both.r+both.spill>1){var t2=th(function(m){return paulo(Q,m,m,0)},function(r){return r.r+r.spill>1});s+='El rebose empieza cuando las dos están tapadas en '+t2+' % o más. ';}
-  if(!umbrales.cap){var lo=0,hi=20000;for(var i=0;i<12;i++){var m=(lo+hi)/2,r=paulo(m,0,0,0);if(r.r+r.spill>1)hi=m;else lo=m}umbrales.cap=lo;}
-  s+='Con las cañerías limpias, el marco conduce hasta unos '+L(umbrales.cap)+' L/h ('+(umbrales.cap/3600).toFixed(2).replace('.',',')+' l/s) antes de rebosar.';
-  s=s.replace(/\.\./g,'.');umbrales.k=Q.toFixed(1);umbrales.v=s;return s;
+  var s='Se nota desde '+ta+' % ('+nj+') y '+tb+' % ('+nb+').',both=paulo(Q,100,100,0);
+  if(both.r+both.spill>1){var t2=th(function(m){return paulo(Q,m,m,0)},function(r){return r.r+r.spill>1});s+=' Rebose: con ambas en '+t2+' % o más.';}
+  umbrales.k=Q.toFixed(1);umbrales.v=s;return s;
 }
 var RAMA={'A.':'a','J.':'a','R.':'b','B.':'b','M.':'b'};
 function calc(){
@@ -153,11 +146,11 @@ function calc(){
   var T=(OWN+ATRIA)*f,row=el('div','row tot'),t=el('div','t');
   t.append(el('span',null,'Marco La Luna (0,4658 + Atria 0,1667)'),el('span',null,isNaN(base)?'—':fx(T,4)+' acc. · '+fx(T*base,3)+' l/s · '+Math.round(T*base*86400).toLocaleString('es-CL')+' L/día'));
   row.append(t);box.append(row);
-  [['capA','a','capA'],['capB','b','capB']].forEach(function(x){var e=$(x[0]);if(!M||Qlh<=0){e.textContent='';return}var need=M0[x[1]],cap=M[x[2]],L=function(v){return Math.round(v).toLocaleString('es-CL')};e.className='capt'+(cap<need?' loss':'');e.textContent='Necesita conducir '+L(need)+' L/h ahora ('+L(need*100/Math.max(ap,1))+' con apertura al 100 %). Puede conducir hasta '+L(cap)+' L/h.'});
-  var um=$('umbral');um.textContent=(!M||Qlh<=0)?'':umbrales(Qlh,'J.','B.');
+  [['capA','a','capA'],['capB','b','capB']].forEach(function(x){var e=$(x[0]);if(!M||Qlh<=0){e.textContent='';return}var need=M0[x[1]],cap=M[x[2]],L=function(v){return Math.round(v).toLocaleString('es-CL')};e.className='capt'+(cap<need?' loss':'');e.textContent='Necesita '+L(need)+' L/h · conduce hasta '+L(cap)});
+  var um=$('umbral');um.textContent=(!M||Qlh<=0)?'':umbrales(Qlh,'J','B');
   var ct=$('condtxt');ct.className='sub';
   if(!M)ct.textContent='';else{var per=M.r+M.spill,pp=Qlh>0?Math.round(per/Qlh*100):0;
-    ct.textContent='Llegan '+Math.round(Qlh)+' L/h al marco: '+Math.round(M.a)+' L/h van hacia donde J., '+Math.round(M.b)+' L/h hacia donde B'+(per>0.5?' y '+Math.round(per)+' L/h ('+pp+' %) se pierden por el rebose'+(M.spill>0.5?' o desbordan el cajón':'')+'.':'. Sin rebose: se conduce todo.')+(Math.abs(M.a-M0.a)>Qlh*0.01&&per<=0.5?' Lo que no pasa por la cañería obstruida se va por la otra.':'');
+    ct.textContent=Math.round(M.a)+' L/h a donde J. · '+Math.round(M.b)+' L/h a donde B.'+(per>0.5?' · '+Math.round(per)+' L/h al rebose':'');
     if(per>0.5)ct.className='sub loss';}
   var nv=$('niveles');nv.replaceChildren();var W=150,H=150,svg=S('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Vaso con el nivel de apertura hacia el marco La Luna'});
   var full=(OWN+ATRIA)*base,top=10,bot=140,xl=8,xr=78,lv=Math.min(100,ap),yl=bot-(bot-top)*lv/100;
@@ -169,7 +162,7 @@ function calc(){
   nv.append(svg);
   var vt=$('vasotxt');vt.replaceChildren();
   if(isNaN(full))vt.textContent='Escribe el caudal para ver el nivel.';
-  else{vt.append('Con la salida al ',el('b',null,fx(ap,0)+' %'),' llegan ',el('b',null,fx(full*ap/100,3)+' l/s'),' al marco. Abierta al 100 % serían '+fx(full,3)+' l/s ('+Math.round(full*86400).toLocaleString('es-CL')+' L/día).')}
+  else{vt.append('Al '+fx(ap,0)+' %: ',el('b',null,fx(full*ap/100,3)+' l/s'),'. Al 100 %: '+fx(full,3)+' l/s.')}
 }
 function chart(){
   var box=$('chart');box.replaceChildren();if(!L.length)return;
